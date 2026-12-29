@@ -1,4 +1,4 @@
-# Profitell Trading Connect
+# Profitell Trading Connector
 
 See your own Interactive Brokers account inside [members.profitell.com](https://members.profitell.com/).
 
