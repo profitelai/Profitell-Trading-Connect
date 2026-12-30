@@ -11,9 +11,10 @@ import subprocess
 import zipfile
 
 PORT = 5001  # IBKR's default, 5000, is taken by AirPlay on recent Macs
-HOME = os.path.join(os.path.expanduser("~"), ".profitell-connect")
+HOME = os.environ.get("PROFITELL_HOME") or os.path.join(os.path.expanduser("~"), ".profitell-connect")
 GATEWAY_DIR = os.path.join(HOME, "gateway")
-DOWNLOADS = os.path.join(os.path.expanduser("~"), "Downloads")
+DOWNLOADS = os.environ.get("PROFITELL_DOWNLOADS") or os.path.join(os.path.expanduser("~"), "Downloads")
+IN_DOCKER = os.environ.get("PROFITELL_DOCKER") == "1"
 
 
 def find_zip(folder=DOWNLOADS):
@@ -21,7 +22,7 @@ def find_zip(folder=DOWNLOADS):
     return max(matches, key=os.path.getmtime) if matches else None
 
 
-def unpack(zip_path, dest=GATEWAY_DIR):
+def unpack(zip_path, dest=GATEWAY_DIR, allow_docker=None):
     root = os.path.realpath(dest)
     with zipfile.ZipFile(zip_path) as archive:
         for name in archive.namelist():
@@ -29,18 +30,24 @@ def unpack(zip_path, dest=GATEWAY_DIR):
             if target != root and not target.startswith(root + os.sep):
                 raise ValueError("the zip file tries to write outside its folder; do not use it")
         archive.extractall(root)
-    lock_down(os.path.join(root, "root", "conf.yaml"))
+    lock_down(os.path.join(root, "root", "conf.yaml"), allow_docker=IN_DOCKER if allow_docker is None else allow_docker)
 
 
-def lock_down(conf):
+def lock_down(conf, allow_docker=False):
     """Sets our port and lets only this computer use the gateway. IBKR's own default
-    also lets in other computers on your network. If the file does not look as
+    also lets in other computers on your network. Inside Docker (where compose binds
+    127.0.0.1:5001 on the host), private container-bridge ranges are permitted so
+    the host browser can reach https://localhost:5001. If the file does not look as
     expected it is removed, so the gateway cannot be started half set up."""
     with open(conf) as f:
         text = f.read()
     text, ports = re.subn(r"(?m)^([ \t]*listenPort:[ \t]*)\d+", r"\g<1>%d" % PORT, text)
+    if allow_docker:
+        allow_repl = r"\g<1>\g<2> 127.0.0.1\n\g<2> 172.*\n\g<2> 192.168.*\n\g<2> 10.*\n"
+    else:
+        allow_repl = r"\g<1>\g<2> 127.0.0.1\n"
     text, allows = re.subn(r"(?m)^([ \t]*allow:[ \t]*\r?\n)([ \t]*-)[^\n]*\n(?:[ \t]*-[^\n]*\n)*",
-                           r"\g<1>\g<2> 127.0.0.1\n", text)
+                           allow_repl, text)
     if ports != 1 or allows != 1:
         os.remove(conf)
         raise ValueError("IBKR's settings file looks different from what this version expects. "

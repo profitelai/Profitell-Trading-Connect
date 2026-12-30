@@ -13,7 +13,8 @@ import urllib.request
 from . import __version__
 
 DEFAULT_URL = "https://members.profitell.com"
-CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".profitell-connect", "config.json")
+_HOME = os.environ.get("PROFITELL_HOME") or os.path.join(os.path.expanduser("~"), ".profitell-connect")
+CONFIG_PATH = os.path.join(_HOME, "config.json")
 
 
 class Refused(Exception):

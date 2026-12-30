@@ -29,6 +29,17 @@ addresses it may call is at the top of [`profitell_connect/gateway.py`](profitel
 
 Leave the window open. Your account updates about once a minute.
 
+## Run with Docker (Mac, Windows, Linux — no local Java/Python install needed)
+
+1. Put IBKR's `clientportal.gw.zip` inside a `downloads/` folder next to `docker-compose.yml`.
+2. Start the connector interactively to enter your pairing code:
+   ```bash
+   docker compose run --rm --service-ports connector
+   ```
+   *(Or pass `PROFITELL_PAIR_CODE=XXXXX-XXXXX docker compose up -d` for background mode.)*
+3. Open `https://localhost:5001` in your browser on this computer and sign in to IBKR.
+   `docker-compose.yml` binds `127.0.0.1:5001` only, so the gateway is never exposed to your network.
+
 ## What leaves your computer
 
 - Account value, cash, buying power and profit/loss totals.
