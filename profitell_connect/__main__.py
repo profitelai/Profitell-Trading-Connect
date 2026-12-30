@@ -23,6 +23,11 @@ def ensure_link(server):
     link = members.load()
     if link and link["server"] == server:
         return link
+    env_code = os.environ.get("PROFITELL_PAIR_CODE", "").strip()
+    if env_code:
+        members.pair(server, env_code)
+        say("This computer is now linked to your Members account.")
+        return members.load()
     print("\nIn Members, open Connect Interactive Brokers and press 'Get code'.")
     print("Members: %s/connect\n" % server)
     while True:
@@ -66,7 +71,8 @@ def main():
             except gateway.NotSignedIn:
                 say("Waiting for you to sign in to IBKR at " + SIGN_IN_PAGE)
                 if not opened:
-                    webbrowser.open(SIGN_IN_PAGE)
+                    if not setup_gateway.IN_DOCKER:
+                        webbrowser.open(SIGN_IN_PAGE)
                     opened = True
                 wait = 10
             except gateway.GatewayError as error:

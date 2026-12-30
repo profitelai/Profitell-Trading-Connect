@@ -1,0 +1,21 @@
+services:
+  connector:
+    build: .
+    container_name: profitell-trading-connector
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+    ports:
+      # Localhost-only binding so IBKR sign-in is reachable only from this computer.
+      - "127.0.0.1:5001:5001"
+    volumes:
+      # Put IBKR's clientportal.gw.zip inside ./downloads before starting.
+      - ./downloads:/downloads:ro
+      # Persists your pairing key and unpacked gateway across container restarts.
+      - connector_data:/data
+    environment:
+      - PROFITELL_SERVER=${PROFITELL_SERVER:-https://members.profitell.com}
+      - PROFITELL_PAIR_CODE=${PROFITELL_PAIR_CODE:-}
+
+volumes:
+  connector_data:

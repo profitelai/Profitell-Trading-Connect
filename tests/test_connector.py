@@ -230,6 +230,30 @@ class SetupTests(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(tmp, "evil.txt")))
 
 
+    def test_unpack_docker_mode_allows_private_bridge_subnets_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            zp = self.make_zip(tmp, {"root/conf.yaml": REAL_CONF, "bin/run.sh": "echo"})
+            dest = os.path.join(tmp, "gw")
+            setup_gateway.unpack(zp, dest, allow_docker=True)
+            with open(os.path.join(dest, "root", "conf.yaml")) as f:
+                conf = f.read()
+            self.assertIn("\n    listenPort: 5001\n", conf)
+            self.assertIn("- 127.0.0.1\n", conf)
+            self.assertIn("- 172.*\n", conf)
+            self.assertIn("- 192.168.*\n", conf)
+            self.assertIn("- 10.*\n", conf)
+            self.assertNotIn("131.216.", conf)
+
+    def test_docker_compose_binds_localhost_only(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        compose = open(os.path.join(root, "docker-compose.yml")).read()
+        dockerfile = open(os.path.join(root, "Dockerfile")).read()
+        self.assertIn('"127.0.0.1:5001:5001"', compose)
+        self.assertNotIn('"5001:5001"', compose)
+        self.assertIn("USER connector", dockerfile)
+        self.assertIn("PROFITELL_DOCKER=1", dockerfile)
+
+
 class ProcessTests(unittest.TestCase):
     def test_java_that_does_not_work_is_reported(self):
         self.assertFalse(setup_gateway.java_works("/usr/bin/false"))
